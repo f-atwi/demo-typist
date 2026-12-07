@@ -6,6 +6,7 @@ source "$ROOT/lib/config.sh"
 source "$ROOT/lib/manifest.sh"
 source "$ROOT/lib/system.sh"
 source "$ROOT/lib/hotkeys.sh"
+source "$ROOT/lib/doctor.sh"
 
 usage() {
   cat <<'U'
@@ -150,7 +151,7 @@ case $c in
   config) cmd_config "$@" ;;
   status) cmd_status ;;
   show|reset|jump) exec "$ROOT/lib/demo.sh" "$c" "$@" ;;
-  doctor) die "doctor: not implemented yet" ;;
+  doctor) doctor_run "$@" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 1 ;;
 esac
