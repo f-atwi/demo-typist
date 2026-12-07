@@ -1,4 +1,4 @@
-# democtl
+# demo-typist (CLI: `democtl`)
 
 ## What it is
 
