@@ -9,7 +9,7 @@ IDX=$STATE/idx
 # errors from hotkey launches are invisible on stderr, so also show them as a notification
 die() {
   echo "$*" >&2
-  command -v notify-send >/dev/null && notify-send -e "demo-typist" "$*" 2>/dev/null
+  command -v notify-send >/dev/null && notify-send -e "demo-typist" "$*" 2>/dev/null 9>&-
   exit 1
 }
 mkdir -p "$STATE" || die "cannot create $STATE"
@@ -36,8 +36,8 @@ emit() {
   case $s in '@skip '*) s="${s#@skip }{comment}" ;; esac
   case $mode in
     type)  sleep 0.4
-           DEMO_TYPIST_STATE="$STATE" TYPIST_MS="$(config_get TYPIST_MS)" python3 "$LIBDIR/typist.py" "$s" ;;
-    clip)  printf %s "$s" | wl-copy ;;
+           DEMO_TYPIST_STATE="$STATE" TYPIST_MS="$(config_get TYPIST_MS)" python3 "$LIBDIR/typist.py" "$s" 9>&- ;;
+    clip)  printf %s "$s" | wl-copy 9>&- ;;
     print) echo "$s" ;;
   esac
 }
@@ -48,7 +48,7 @@ notify() {
   command -v notify-send >/dev/null || return 0
   local t=$1; shift
   local id; id=$(cat "$STATE/.nid" 2>/dev/null)
-  id=$(notify-send -p -e ${id:+-r "$id"} -t "$t" "$@" 2>/dev/null) && echo "$id" > "$STATE/.nid"
+  id=$(notify-send -p -e ${id:+-r "$id"} -t "$t" "$@" 2>/dev/null 9>&-) && echo "$id" > "$STATE/.nid"
   return 0
 }
 note() { notify 2500 "demo $i/${#L[@]}" "next: ${L[$i]:-<done>}"; }
@@ -69,12 +69,12 @@ case ${1:-next} in
            exec 9>"$STATE/lock"; flock -w 2 9 || die "back: previous command is still running"
            i=$(cat "$IDX" 2>/dev/null || echo 0)
            [[ $i =~ ^[0-9]+$ ]] || i=0
-           rm -f "$STATE/paused"; ydotool key -d 20 29:1 22:1 22:0 29:0   # Ctrl+U
+           rm -f "$STATE/paused"; ydotool key -d 20 29:1 22:1 22:0 29:0 9>&-  # Ctrl+U
            [ "$i" -gt 0 ] && emit "${L[$((i-1))]}"
          else rm -f "$STATE/typist.pid"; "$SELF" prev; fi ;;
   pick)  rows=(); for n in "${!L[@]}"; do rows+=("$((n+1))" "$([ "$n" -eq "$i" ] && echo '▶ next' || ([ "$n" -lt "$i" ] && echo '✓'))" "${L[$n]}"); done
          n=$(zenity --list --title="demo: jump to statement (now at $i/${#L[@]})" --width=1000 --height=600 \
-               --column="#" --column="" --column="statement" --print-column=1 "${rows[@]}" 2>/dev/null)
+               --column="#" --column="" --column="statement" --print-column=1 "${rows[@]}" 2>/dev/null 9>&-)
          if [[ $n =~ ^[0-9]+$ ]]; then echo $((n-1)) > "$IDX"; i=$((n-1)); note; fi ;;
   reset) echo 0 > "$IDX"; i=0; note ;;
   jump)  [[ ${2:-} =~ ^[0-9]{1,6}$ ]] && [ "$((10#$2))" -ge 1 ] && [ "$((10#$2))" -le "${#L[@]}" ] \

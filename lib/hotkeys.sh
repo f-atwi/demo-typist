@@ -104,7 +104,7 @@ hotkeys_register() {
     [ -n "$c" ] && conflicts+="$c"$'\n'
   done
   if [ -n "$conflicts" ] && [ "$force" -eq 0 ]; then
-    { echo "Key conflicts X:"; printf '%s' "$conflicts"; } >&2
+    { echo "Key conflicts (use --force to override, or --remove-legacy to remove old demo-* shortcuts):"; printf '%s' "$conflicts"; } >&2
     return 1
   fi
 

@@ -148,3 +148,11 @@ t_type_mode_invokes_typist() {
   DEMO_MODE=type "$DEMO" next
   grep -qE '^ydotool (type|key)' "$STUB_LOG" || fail "no ydotool call: $(cat "$STUB_LOG")"
 }
+t_clip_mode_background_wl_copy_does_not_hold_lock() {
+  std; mkdir -p "$TMP/fb"
+  printf '#!/usr/bin/env bash\n( sleep 30 >/dev/null 2>&1 </dev/null & echo $! >> "%s/sleepers" )\n' "$TMP" > "$TMP/fb/wl-copy"
+  chmod +x "$TMP/fb/wl-copy"; export PATH="$TMP/fb:$PATH"
+  DEMO_MODE=clip "$DEMO" next; DEMO_MODE=clip "$DEMO" next
+  [ -s "$TMP/sleepers" ] && kill $(cat "$TMP/sleepers") 2>/dev/null
+  assert_eq 2 "$(cat "$DEMO_TYPIST_STATE/idx")" "idx advanced twice"
+}

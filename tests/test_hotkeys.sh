@@ -118,3 +118,8 @@ t_legacy_prompt_lists_name_command_binding() {
   echo y | hotkeys_legacy_cleanup >/dev/null
   assert_not_contains <(gsettings get $MK custom-keybindings) demo-foo
 }
+t_conflict_message_has_hint() {
+  gsettings set org.gnome.desktop.wm.keybindings close "['F9']"
+  hotkeys_register 2>"$TMP/err" && fail "should refuse"
+  assert_contains "$TMP/err" "use --force to override, or --remove-legacy to remove old demo-* shortcuts"
+}
