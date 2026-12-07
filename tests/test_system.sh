@@ -53,3 +53,29 @@ t_apt_failure_aborts_without_recording() {
   assert_no_file "$DEMO_TYPIST_UDEV_RULE"
   assert_no_file "$DEMO_TYPIST_STATE/manifest"
 }
+t_profile_without_trailing_newline_roundtrip() {
+  printf 'a' > "$HOME/.profile"; sum=$(sha256sum < "$HOME/.profile")
+  before=$(snap); inst
+  assert_eq "$(printf 'a\n%s\n' "$LINE")" "$(cat "$HOME/.profile")" glued
+  inst; assert_eq 2 "$(wc -l < "$HOME/.profile")" idempotent
+  uninst
+  assert_eq "$sum" "$(sha256sum < "$HOME/.profile")" bytes
+  assert_eq "$before" "$(snap)" tree
+}
+t_preexisting_unit_not_owned() {
+  mkdir -p "$(dirname "$UNIT")"; echo mine > "$UNIT"
+  inst; assert_not_contains "$DEMO_TYPIST_STATE/manifest" "service"
+  assert_not_contains "$DEMO_TYPIST_STATE/manifest" "$UNIT"
+  uninst
+  assert_eq mine "$(cat "$UNIT")" unit
+  assert_not_contains "$STUB_LOG" "disable"
+}
+t_uninstall_calls_owned_cleanup() {
+  inst; uninst
+  assert_contains "$STUB_LOG" "systemctl --user disable --now ydotoold"
+  assert_contains "$STUB_LOG" "sudo rm -f $DEMO_TYPIST_UDEV_RULE"
+}
+t_preexisting_rule_no_sudo_rm() {
+  echo custom > "$DEMO_TYPIST_UDEV_RULE"; inst; uninst
+  assert_not_contains "$STUB_LOG" "sudo rm"
+}
