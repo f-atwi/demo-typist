@@ -59,14 +59,20 @@ t_toggle_creates_and_removes_paused_flag() {
   "$DEMO" toggle; assert_file "$DEMO_TYPIST_STATE/paused"
   "$DEMO" toggle; assert_no_file "$DEMO_TYPIST_STATE/paused"
 }
+fake_typist() { # orphaned process whose cmdline names typist.py, recorded in the pid file
+  mkdir -p "$DEMO_TYPIST_STATE"
+  ( python3 -c 'import time; time.sleep(30)' typist.py >/dev/null 2>&1 & echo $! > "$DEMO_TYPIST_STATE/typist.pid" )
+}
+typing_alive() { grep -q typist.py "/proc/$1/cmdline" 2>/dev/null; }
+wait_for() { local _; for _ in $(seq 100); do [ -e "$1" ] && return 0; sleep 0.05; done; fail "timeout waiting for $1"; }
+
 t_back_uses_pid_file_when_typing() {
   std; "$DEMO" next >/dev/null; "$DEMO" next >/dev/null
-  sleep 30 & local p=$!
-  echo "$p" > "$DEMO_TYPIST_STATE/typist.pid"
+  fake_typist; local p; p=$(cat "$DEMO_TYPIST_STATE/typist.pid")
   touch "$DEMO_TYPIST_STATE/paused"
   out=$("$DEMO" back)
   assert_eq two "$out" reemit
-  wait "$p" 2>/dev/null; kill -0 "$p" 2>/dev/null && fail "still alive"
+  sleep 0.2; typing_alive "$p" && fail "still alive"
   assert_contains "$STUB_LOG" "ydotool key -d 20 29:1 22:1 22:0 29:0"
   assert_no_file "$DEMO_TYPIST_STATE/paused"
 }
@@ -75,6 +81,65 @@ t_back_with_stale_pid_acts_as_prev() {
   echo 999999 > "$DEMO_TYPIST_STATE/typist.pid"
   "$DEMO" back
   assert_eq 1 "$(cat "$DEMO_TYPIST_STATE/idx")" idx
+  assert_no_file "$DEMO_TYPIST_STATE/typist.pid"
+}
+t_back_does_not_kill_unrelated_process() {
+  std; "$DEMO" next >/dev/null; "$DEMO" next >/dev/null
+  sleep 30 & local p=$!
+  echo "$p" > "$DEMO_TYPIST_STATE/typist.pid"
+  "$DEMO" back
+  local alive=1; kill -0 "$p" 2>/dev/null || alive=0
+  kill "$p" 2>/dev/null
+  assert_eq 1 "$alive" "unrelated process survived"
+  assert_eq 1 "$(cat "$DEMO_TYPIST_STATE/idx")" idx
+  assert_no_file "$DEMO_TYPIST_STATE/typist.pid"
+}
+t_back_waits_for_interrupted_next_to_finish() {
+  std; mkdir -p "$DEMO_TYPIST_STATE"; echo 2 > "$DEMO_TYPIST_STATE/idx"
+  fake_typist; local p; p=$(cat "$DEMO_TYPIST_STATE/typist.pid")
+  ( exec 9>"$DEMO_TYPIST_STATE/lock"; flock 9; : > "$TMP/held"
+    while typing_alive "$p"; do sleep 0.05; done
+    rm -f "$DEMO_TYPIST_STATE/typist.pid"; sleep 0.3; echo 3 > "$DEMO_TYPIST_STATE/idx" ) &
+  local h=$!
+  wait_for "$TMP/held"
+  assert_eq "three{comment}" "$("$DEMO" back)" "reemit uses idx written by the interrupted next"
+  wait "$h"
+}
+t_second_next_while_first_is_typing_is_ignored() {
+  std; mkdir -p "$TMP/fb"
+  printf '#!/usr/bin/env bash\necho x >> "%s/wl.log"; sleep 1\n' "$TMP" > "$TMP/fb/wl-copy"; chmod +x "$TMP/fb/wl-copy"
+  export PATH="$TMP/fb:$PATH"
+  DEMO_MODE=clip "$DEMO" next & local a=$!
+  sleep 0.4
+  assert_eq "" "$(DEMO_MODE=clip "$DEMO" next)" "busy press"
+  wait "$a"
+  assert_eq 1 "$(cat "$DEMO_TYPIST_STATE/idx")" idx
+  assert_eq 1 "$(wc -l < "$TMP/wl.log")" "emitted once"
+}
+t_again_ignored_while_lock_held() {
+  std; "$DEMO" next >/dev/null
+  ( exec 9>"$DEMO_TYPIST_STATE/lock"; flock 9; : > "$TMP/held"; exec sleep 5 ) & local h=$!
+  wait_for "$TMP/held"
+  out=$("$DEMO" again); kill "$h" 2>/dev/null
+  assert_eq "" "$out" "busy again"
+}
+t_jump_rejects_invalid_numbers() {
+  std; cd "$TMP"; local a
+  "$DEMO" jump 2>"$TMP/err" && fail "missing arg accepted"
+  assert_eq 1 "$(wc -l < "$TMP/err")" "missing arg msg"
+  for a in 0 4 99 abc 1+1 -1 '' ' 2' 'a[$(touch pwned)]'; do
+    "$DEMO" jump "$a" 2>"$TMP/err" && fail "accepted [$a]"
+    assert_eq 1 "$(wc -l < "$TMP/err")" "one line for [$a]"
+  done
+  assert_no_file "$TMP/pwned"
+  assert_no_file "$DEMO_TYPIST_STATE/idx"
+  "$DEMO" jump 3 || fail "jump 3 rejected"
+  assert_eq 2 "$(cat "$DEMO_TYPIST_STATE/idx")" idx
+}
+t_errors_also_notify() {
+  "$DEMO" next 2>/dev/null && fail "should fail"
+  assert_contains "$STUB_LOG" "notify-send"
+  assert_contains "$STUB_LOG" "no active pack"
 }
 t_type_mode_invokes_typist() {
   mkpack "$TMP/tp" "ab"

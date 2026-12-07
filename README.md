@@ -16,10 +16,12 @@ A hotkey-driven tool that types a prepared list of shell commands into the focus
 ```bash
 git clone <this repo> demo-typist
 cd demo-typist
-./democtl install        # add --yes to skip the prompt, --force to override conflicting shortcuts
+./democtl install        # add --yes to skip the prompt, --force to override conflicting shortcuts, --remove-legacy to drop old demo-* shortcuts
 ./democtl doctor
 ./democtl doctor --typing-test
 ```
+
+`install --yes` skips the confirmation prompt only: it still runs `sudo` (needs a terminal or cached credentials). Old `demo-*` GNOME shortcuts are never removed silently: with `--yes` they are skipped (and a note is printed); `--remove-legacy` removes them without asking; plain `install` lists each one (name, command, binding) and asks. If a leftover one uses the same key as a new hotkey, install reports the conflict and stops.
 
 Optionally put it on your PATH: `ln -s "$PWD/democtl" ~/.local/bin/democtl`.
 
@@ -51,7 +53,7 @@ democtl use ~/packs/mine
 | F10 | repeat the last command |
 | `<Super>F4` | run the pack's `stop-command` (bound only if the pack defines it) |
 
-Change one with `democtl config KEY_NEXT <accelerator>`, e.g. `democtl config KEY_NEXT '<Super>n'`, then re-run `democtl install`.
+Change one with `democtl config KEY_NEXT <accelerator>`, e.g. `democtl config KEY_NEXT '<Super>n'`. Hotkeys are re-registered automatically; if the new key conflicts with another shortcut, the conflict is reported and the old key is kept.
 
 ## Configuration
 
@@ -78,7 +80,7 @@ The `DEMO_MODE` environment variable overrides MODE for one run.
 - config: `~/.config/demo-typist/config`; the active pack path is in `~/.config/demo-typist/pack`
 - state (position, manifest): `~/.local/state/demo-typist/`
 
-Editing a pack's `cmds.txt` takes effect immediately.
+Editing a pack's `cmds.txt` takes effect immediately. A change to `stop-command` in `pack.conf` only applies after `democtl use <dir>`.
 
 ## Revert
 
@@ -89,8 +91,11 @@ Editing a pack's `cmds.txt` takes effect immediately.
 - Run `democtl doctor`; it reports problems and the fix command.
 - Not in the `input` group: run the command doctor prints, then log out and in.
 - A key sometimes never types: run `democtl doctor --typing-test`.
-- Shortcut conflicts at install: review them, then `democtl install --force`.
+- Shortcut conflicts at install: review them, then `democtl install --force` (or `--remove-legacy` for old `demo-*` shortcuts).
+- If you move the repo, re-run `democtl install` (doctor flags stale paths). Avoid `%` in the repo path.
 
 ## Security note
 
 `stop-command` in a pack's `pack.conf` runs arbitrary shell through a hotkey. Read a colleague's pack before using it.
+
+The udev rule gives every member of the `input` group access to `/dev/uinput`, which means the ability to inject keystrokes into the session.

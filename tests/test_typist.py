@@ -41,6 +41,22 @@ class TypistTest(unittest.TestCase):
         t = load(self.state)
         self.assertEqual(t.PAUSE_FLAG, os.path.join(self.state, "paused"))
 
+    def test_sigterm_removes_pid_file_and_exits_143(self):
+        import signal, time
+        os.makedirs(self.state)
+        open(os.path.join(self.state, "paused"), "w").close()
+        env = {k: v for k, v in os.environ.items() if k != "TYPIST_DRY"}
+        env["DEMO_TYPIST_STATE"] = self.state
+        pidf = os.path.join(self.state, "typist.pid")
+        proc = subprocess.Popen([sys.executable, PATH, "x"], env=env)
+        for _ in range(100):
+            if os.path.exists(pidf): break
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(pidf))
+        proc.send_signal(signal.SIGTERM)
+        self.assertEqual(proc.wait(timeout=5), 143)
+        self.assertFalse(os.path.exists(pidf))
+
 
 if __name__ == "__main__":
     unittest.main()

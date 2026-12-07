@@ -11,7 +11,8 @@ source "$ROOT/lib/doctor.sh"
 usage() {
   cat <<'U'
 Usage: democtl <command> [args]
-  install [--yes] [--force]            install system pieces and hotkeys
+  install [--yes] [--force] [--remove-legacy]
+                                       install system pieces and hotkeys
   uninstall [--yes] [--purge] [--apt]  remove what install added
   doctor [--typing-test]               check the setup
   use <dir>                            set the active pack
@@ -35,11 +36,12 @@ confirm() {
 hotkeys_installed() { [ -n "$(manifest_list keybinding)" ]; }
 
 cmd_install() {
-  local yes=0 force=0 a
+  local yes=0 force=0 legacy=0 a n
   for a in "$@"; do
     case $a in
       --yes) yes=1 ;;
       --force) force=1 ;;
+      --remove-legacy) legacy=1 ;;
       *) die "install: unknown option: $a" ;;
     esac
   done
@@ -52,12 +54,16 @@ P
   [ "$yes" -eq 1 ] || confirm
   system_install || die "system install failed"
   config_init
-  if [ "$yes" -eq 1 ]; then hotkeys_legacy_cleanup --yes; else hotkeys_legacy_cleanup; fi
+  if [ "$legacy" -eq 1 ]; then hotkeys_legacy_cleanup --yes
+  elif [ "$yes" -eq 1 ]; then
+    n=$(hotkeys_legacy_list | wc -l)
+    [ "$n" -eq 0 ] || say "skipped removal of $n old demo-* shortcuts; use --remove-legacy"
+  else hotkeys_legacy_cleanup; fi
   if [ ! -e "$CONF/pack" ]; then
     mkdir -p "$CONF"; printf '%s\n' "$ROOT/example-pack" > "$CONF/pack"
   fi
   if [ "$force" -eq 1 ]; then hotkeys_register --force; else hotkeys_register; fi \
-    || die "hotkeys not registered; fix the conflicts or re-run: democtl install --force"
+    || die "hotkeys not registered; fix the conflicts, or re-run: democtl install --remove-legacy (old demo-* shortcuts) / --force"
   say "installed"
 }
 
@@ -71,8 +77,23 @@ cmd_uninstall() {
       *) die "uninstall: unknown option: $a" ;;
     esac
   done
+  if [ "$purge" -eq 1 ]; then
+    local d r
+    for d in "$CONF" "$STATE"; do
+      r=$(readlink -m -- "$d" 2>/dev/null)
+      case $r in ""|/) die "uninstall: refusing to purge '$d'" ;; esac
+      [ "$r" != "$(readlink -m -- "$HOME")" ] || die "uninstall: refusing to purge '$d'"
+    done
+  fi
   if ! manifest_exists && [ "$purge" -eq 0 ]; then say "nothing to uninstall"; return 0; fi
-  [ "$yes" -eq 1 ] || confirm
+  if [ "$yes" -eq 0 ]; then
+    echo "This will remove:"
+    if manifest_exists; then
+      sed 's/^/  - /' "$(MANIFEST)"
+    fi
+    [ "$purge" -eq 0 ] || echo "  - rm -rf $CONF $STATE"
+    confirm
+  fi
   if manifest_exists; then
     hotkeys_unregister
     system_uninstall "${apt[@]}" || die "system uninstall failed"
@@ -115,6 +136,8 @@ cmd_config() {
     0) for n in $(config_names); do printf '%s=%s\n' "$n" "$(config_get "$n")"; done ;;
     1) config_get "$1" ;;
     2) old=$(config_get "$1") || exit 1
+       config_validate "$1" "$2"
+       config_check_unique "$1" "$2"
        config_set "$1" "$2"
        if [[ "$1" == KEY_* ]] && hotkeys_installed; then
          if ! hotkeys_register; then

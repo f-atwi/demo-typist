@@ -59,9 +59,32 @@ config_get() {
   fi
 }
 
+config_validate() {
+  local name=$1 value=$2
+  _config_valid "$name" || die "unknown config name: $name"
+  case $value in *$'\n'*|*$'\r'*) die "$name: value must not contain a newline" ;; esac
+  case $name in
+    MODE) case $value in type|clip|print) ;; *) die "MODE must be type, clip or print" ;; esac ;;
+    TYPIST_MS) [[ $value =~ ^[0-9]+(\.[0-9]+)?$ ]] && [[ $value =~ [1-9] ]] \
+                 || die "TYPIST_MS must be a positive number" ;;
+    NOTIFY) case $value in 0|1) ;; *) die "NOTIFY must be 0 or 1" ;; esac ;;
+    KEY_*) [ -n "$value" ] || die "$name must not be empty" ;;
+  esac
+}
+
+config_check_unique() {
+  local name=$1 value=$2 other
+  [[ $name == KEY_* ]] || return 0
+  for other in $(config_names | grep '^KEY_'); do
+    [ "$other" == "$name" ] && continue
+    [ "$(config_get "$other")" == "$value" ] && die "$name: '$value' is already used by $other"
+  done
+  return 0
+}
+
 config_set() {
   local name=$1 value=$2 line tmp
-  _config_valid "$name" || die "unknown config name: $name"
+  config_validate "$name" "$value"
   mkdir -p "$CONF" || die "cannot create $CONF"
   tmp=$(mktemp "$CONF/config.XXXXXX") || die "mktemp failed"
   if [ -f "$CONF/config" ]; then

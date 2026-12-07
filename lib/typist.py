@@ -119,8 +119,8 @@ def cleanup():
 
 if __name__ == "__main__":
     os.makedirs(STATE_DIR, exist_ok=True)
-    with open(PID_FILE, "w") as f: f.write(str(os.getpid()))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    with open(PID_FILE, "w") as f: f.write(str(os.getpid()))
     try:
         main(" ".join(sys.argv[1:]))
     finally:

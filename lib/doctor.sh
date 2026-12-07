@@ -61,10 +61,16 @@ _doctor_typing() {
     command -v "$m" >/dev/null 2>&1 || { _d_fail typing "$m not installed"; return; }
   done
   local f; f=$(mktemp) || { _d_fail typing "mktemp failed"; return; }
+  _d_warn typing "keep focus on the test dialog until it closes"
   zenity --entry --title="demo-typist typing test" > "$f" 2>/dev/null &
   zpid=$!
+  trap 'kill "$zpid" 2>/dev/null; rm -f "$f"; trap - INT TERM; exit 130' INT TERM
   sleep "${DEMO_TYPIST_TEST_WAIT:-1.5}"
-  ydotool type "$chars" >/dev/null 2>&1
+  if ! ydotool type "$chars" >/dev/null 2>&1; then
+    kill "$zpid" 2>/dev/null; wait "$zpid" 2>/dev/null
+    rm -f "$f"; trap - INT TERM
+    _d_fail typing "ydotool type failed"; return
+  fi
   ydotool key 28:1 28:0 >/dev/null 2>&1
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     kill -0 "$zpid" 2>/dev/null || break
@@ -72,7 +78,7 @@ _doctor_typing() {
   done
   kill "$zpid" 2>/dev/null
   wait "$zpid" 2>/dev/null
-  out=$(cat "$f"); rm -f "$f"
+  out=$(cat "$f"); rm -f "$f"; trap - INT TERM
   local missing=0
   rest=$out
   for ((i = 0; i < ${#chars}; i++)); do

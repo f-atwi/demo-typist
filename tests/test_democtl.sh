@@ -118,3 +118,61 @@ t_install_declines_on_eof() {
   assert_no_file "$DEMO_TYPIST_STATE/manifest"
   [ ! -s "$STUB_LOG" ] || fail "system changes made"
 }
+
+seed_legacy() { # binding
+  gsettings set $MK custom-keybindings "['$CK/demo-foo/']"
+  gsettings set "$MK.custom-keybinding:$CK/demo-foo/" name "'demo foo'"
+  gsettings set "$MK.custom-keybinding:$CK/demo-foo/" command "'/bin/foo'"
+  gsettings set "$MK.custom-keybinding:$CK/demo-foo/" binding "'$1'"
+}
+t_install_yes_skips_legacy_cleanup() {
+  seed_legacy "<Super>y"
+  out=$("$D" install --yes 2>&1) || fail "install: $out"
+  assert_contains <(echo "$out") "skipped removal of 1 old demo-* shortcuts; use --remove-legacy"
+  assert_contains <(gsettings get $MK custom-keybindings) demo-foo/
+  assert_eq "'<Super>y'" "$(gsettings get "$MK.custom-keybinding:$CK/demo-foo/" binding)" binding
+}
+t_install_yes_with_conflicting_legacy_refuses_and_hints() {
+  seed_legacy F9
+  "$D" install --yes >/dev/null 2>"$TMP/err" && fail "should refuse"
+  assert_contains "$TMP/err" "--remove-legacy"
+  assert_contains <(gsettings get $MK custom-keybindings) demo-foo/
+}
+t_install_yes_remove_legacy_removes() {
+  seed_legacy F9
+  "$D" install --yes --remove-legacy >/dev/null 2>&1 || fail "install"
+  assert_not_contains <(gsettings get $MK custom-keybindings) demo-foo
+}
+t_install_interactive_prompts_with_details() {
+  seed_legacy "<Super>y"
+  printf 'y\nn\n' | "$D" install > "$TMP/out" 2>&1 || fail "install"
+  assert_contains "$TMP/out" "demo foo"; assert_contains "$TMP/out" "/bin/foo"; assert_contains "$TMP/out" "<Super>y"
+  assert_contains <(gsettings get $MK custom-keybindings) demo-foo/
+}
+t_config_rejects_invalid_values() {
+  "$D" install --yes >/dev/null || fail install
+  local before; before=$(cat "$DEMO_TYPIST_CONFIG/config")
+  "$D" config MODE bogus 2>"$TMP/err" && fail "MODE"
+  "$D" config TYPIST_MS 0 2>/dev/null && fail "MS"
+  "$D" config NOTIFY 7 2>/dev/null && fail "NOTIFY"
+  "$D" config KEY_NEXT "" 2>/dev/null && fail "empty key"
+  "$D" config KEY_NEXT F10 2>"$TMP/err" && fail "dup"
+  assert_contains "$TMP/err" KEY_AGAIN
+  assert_eq "$before" "$(cat "$DEMO_TYPIST_CONFIG/config")" untouched
+}
+t_uninstall_prompt_lists_what_it_removes() {
+  "$D" install --yes >/dev/null || fail install
+  printf 'n\n' | "$D" uninstall --purge > "$TMP/out" 2>&1 && fail "should abort"
+  assert_contains "$TMP/out" "keybinding"
+  assert_contains "$TMP/out" "$DEMO_TYPIST_UDEV_RULE"
+  assert_contains "$TMP/out" "rm -rf $DEMO_TYPIST_CONFIG"
+  assert_contains "$TMP/out" "$DEMO_TYPIST_STATE"
+  assert_file "$DEMO_TYPIST_STATE/manifest"
+}
+t_purge_refuses_dangerous_dirs() {
+  mkdir -p "$TMP/safe"
+  DEMO_TYPIST_CONFIG="$HOME" DEMO_TYPIST_STATE="$TMP/safe" "$D" uninstall --yes --purge 2>/dev/null && fail "HOME conf"
+  DEMO_TYPIST_CONFIG="$TMP/safe" DEMO_TYPIST_STATE="/" "$D" uninstall --yes --purge 2>/dev/null && fail "root state"
+  DEMO_TYPIST_CONFIG="$TMP/safe" DEMO_TYPIST_STATE="$HOME/" "$D" uninstall --yes --purge 2>/dev/null && fail "HOME/ state"
+  assert_file "$HOME/.keep"; assert_file "$TMP/safe"
+}

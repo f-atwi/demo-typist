@@ -5,7 +5,19 @@ LIBDIR=$(dirname "$SELF")
 source "$LIBDIR/common.sh"
 source "$LIBDIR/config.sh"
 IDX=$STATE/idx
+
+# errors from hotkey launches are invisible on stderr, so also show them as a notification
+die() {
+  echo "$*" >&2
+  command -v notify-send >/dev/null && notify-send -e "demo-typist" "$*" 2>/dev/null
+  exit 1
+}
 mkdir -p "$STATE" || die "cannot create $STATE"
+
+# a press while a command is still typing is ignored
+case ${1:-next} in
+  next|again) exec 9>"$STATE/lock"; flock -n 9 || exit 0 ;;
+esac
 
 mode=$(config_get MODE)
 L=(); i=0
@@ -16,6 +28,7 @@ if [ "${1:-next}" != toggle ]; then
   mapfile -t L < <(grep -vE '^\s*(#|$)' "$PACK/cmds.txt")
   [ "${#L[@]}" -gt 0 ] || die "no commands in $PACK/cmds.txt"
   i=$(cat "$IDX" 2>/dev/null || echo 0)
+  [[ $i =~ ^[0-9]+$ ]] || i=0
 fi
 
 emit() {
@@ -49,18 +62,23 @@ case ${1:-next} in
   again) rm -f "$STATE/paused"; [ "$i" -gt 0 ] && emit "${L[$((i-1))]}" ;;
   prev)  [ "$i" -gt 0 ] && { echo $((i-1)) > "$IDX"; i=$((i-1)); note; } ;;
   back)  pid=$(cat "$STATE/typist.pid" 2>/dev/null)
-         if [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+         if [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null \
+            && [[ $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null) == *typist.py* ]]; then
            kill -TERM "$pid" 2>/dev/null
            for _ in $(seq 20); do [ -e "$STATE/typist.pid" ] || break; sleep 0.05; done
+           exec 9>"$STATE/lock"; flock -w 2 9 || die "back: previous command is still running"
            i=$(cat "$IDX" 2>/dev/null || echo 0)
+           [[ $i =~ ^[0-9]+$ ]] || i=0
            rm -f "$STATE/paused"; ydotool key -d 20 29:1 22:1 22:0 29:0   # Ctrl+U
            [ "$i" -gt 0 ] && emit "${L[$((i-1))]}"
-         else "$SELF" prev; fi ;;
+         else rm -f "$STATE/typist.pid"; "$SELF" prev; fi ;;
   pick)  rows=(); for n in "${!L[@]}"; do rows+=("$((n+1))" "$([ "$n" -eq "$i" ] && echo '▶ next' || ([ "$n" -lt "$i" ] && echo '✓'))" "${L[$n]}"); done
          n=$(zenity --list --title="demo: jump to statement (now at $i/${#L[@]})" --width=1000 --height=600 \
                --column="#" --column="" --column="statement" --print-column=1 "${rows[@]}" 2>/dev/null)
          if [[ $n =~ ^[0-9]+$ ]]; then echo $((n-1)) > "$IDX"; i=$((n-1)); note; fi ;;
   reset) echo 0 > "$IDX"; i=0; note ;;
-  jump)  echo $(($2-1)) > "$IDX"; i=$(($2-1)); note ;;
+  jump)  [[ ${2:-} =~ ^[0-9]{1,6}$ ]] && [ "$((10#$2))" -ge 1 ] && [ "$((10#$2))" -le "${#L[@]}" ] \
+           || die "jump: N must be a number from 1 to ${#L[@]}"
+         n=$((10#$2)); echo $((n-1)) > "$IDX"; i=$((n-1)); note ;;
   show)  for n in "${!L[@]}"; do printf '%s %2d  %s\n' "$([ "$n" -eq "$i" ] && echo '>' || echo ' ')" $((n+1)) "${L[$n]}"; done ;;
 esac

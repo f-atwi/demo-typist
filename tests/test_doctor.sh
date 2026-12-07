@@ -81,3 +81,39 @@ t_typing_test_ok_when_all_arrive() {
   assert_contains "$TMP/out" "ok typing: all 36 characters arrived"
   assert_contains "$STUB_LOG" "ydotool key 28:1 28:0"
 }
+
+t_stop_hotkey_line_only_with_stop_command() {
+  healthy
+  run || fail "doctor"
+  assert_not_contains "$TMP/out" "demo-typist-stop"
+  echo 'stop-command=echo bye' > "$TMP/p/pack.conf"
+  "$D" use "$TMP/p" >/dev/null || fail use
+  run || { cat "$TMP/out" >&2; fail "doctor with stop"; }
+  assert_eq 7 "$(grep -c '^ok hotkeys' "$TMP/out")" "hotkey lines"
+  assert_contains "$TMP/out" "ok hotkeys: demo-typist-stop"
+}
+t_typing_test_sends_expected_text_and_warns() {
+  healthy
+  run --typing-test || fail "failed"
+  assert_contains "$STUB_LOG" "ydotool type 0123456789abcdefghijklmnopqrstuvwxyz"
+  assert_contains "$TMP/out" "keep focus"
+}
+t_typing_test_reports_ydotool_type_failure() {
+  healthy
+  mkfake ydotool 'case "$1" in type) exit 1;; esac'
+  run --typing-test && fail "should exit 1"
+  assert_contains "$TMP/out" "FAIL typing: ydotool type failed"
+  assert_not_contains "$TMP/out" "missing"
+}
+t_typing_test_cleans_up_on_sigterm() {
+  healthy
+  mkdir -p "$TMP/tmpd"; export TMPDIR="$TMP/tmpd" DEMO_TYPIST_TEST_WAIT=3
+  mkfake zenity 'echo $$ > "'"$TMP"'/zpid"; exec sleep 30'
+  "$D" doctor --typing-test >/dev/null 2>&1 & local d=$!
+  wait_zpid() { local _; for _ in $(seq 100); do [ -s "$TMP/zpid" ] && return 0; sleep 0.05; done; return 1; }
+  wait_zpid || fail "zenity never started"
+  kill -TERM "$d"; wait "$d" 2>/dev/null
+  sleep 0.3
+  kill -0 "$(cat "$TMP/zpid")" 2>/dev/null && { kill "$(cat "$TMP/zpid")"; fail "zenity left running"; }
+  assert_eq "" "$(ls -A "$TMP/tmpd")" "temp file left"
+}

@@ -98,3 +98,23 @@ t_config_key_change_reregisters() {
   assert_eq "'F11'" "$(gsettings get "$(ent demo-typist-next)" binding)" "new key"
   assert_eq 6 "$(manifest_list keybinding | wc -l)" "manifest"
 }
+
+t_duplicate_accelerators_refused_in_register() {
+  config_set KEY_NEXT F10
+  hotkeys_register --force 2>"$TMP/err" && fail "should refuse"
+  assert_contains "$TMP/err" KEY_NEXT; assert_contains "$TMP/err" KEY_AGAIN
+  assert_eq 0 "$(bindings)" "nothing registered"
+}
+t_legacy_prompt_lists_name_command_binding() {
+  gsettings set $MK custom-keybindings "['$CK/demo-foo/']"
+  gsettings set "$(ent demo-foo)" name "'demo foo'"
+  gsettings set "$(ent demo-foo)" command "'/bin/foo --bar'"
+  gsettings set "$(ent demo-foo)" binding "'<Super>y'"
+  echo n | hotkeys_legacy_cleanup > "$TMP/out"
+  assert_contains "$TMP/out" "demo foo"
+  assert_contains "$TMP/out" "/bin/foo --bar"
+  assert_contains "$TMP/out" "<Super>y"
+  assert_contains <(gsettings get $MK custom-keybindings) demo-foo/
+  echo y | hotkeys_legacy_cleanup >/dev/null
+  assert_not_contains <(gsettings get $MK custom-keybindings) demo-foo
+}
