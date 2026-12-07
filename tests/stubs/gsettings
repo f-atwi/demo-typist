@@ -2,7 +2,7 @@
 echo "gsettings $*" >> "$STUB_LOG"
 db=$STUB_GSETTINGS; touch "$db"; tab=$'\t'
 cmd=$1; shift
-rewrite() { grep -vF -- "$1$tab$2$tab" "$db" > "$db.new"; mv "$db.new" "$db"; }
+rewrite() { awk -F'\t' -v s="$1" -v k="$2" '!($1==s&&$2==k)' "$db" > "$db.new"; mv "$db.new" "$db"; }
 case $cmd in
   get)
     v=$(awk -F'\t' -v s="$1" -v k="$2" '$1==s&&$2==k{print $3; f=1} END{exit !f}' "$db")
