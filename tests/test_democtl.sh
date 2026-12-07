@@ -8,6 +8,7 @@ snap() {
 mkp() { mkdir -p "$1"; echo "echo hi" > "$1/cmds.txt"; }
 
 t_install_then_uninstall_leaves_tree_unchanged() {
+  mkdir -p "$HOME/.config" "$HOME/.local/state"
   before=$(snap)
   "$D" install --yes >/dev/null || fail "install"
   assert_file "$DEMO_TYPIST_STATE/manifest"
@@ -22,7 +23,7 @@ t_use_missing_cmds_errors() {
 }
 t_use_sets_active_pack_with_spaces() {
   mkp "$TMP/my \$pack"
-  echo 3 > /dev/null; mkdir -p "$DEMO_TYPIST_STATE"; echo 2 > "$DEMO_TYPIST_STATE/idx"
+  mkdir -p "$DEMO_TYPIST_STATE"; echo 2 > "$DEMO_TYPIST_STATE/idx"
   (cd "$TMP" && "$D" use "my \$pack") || fail "use"
   assert_eq "$TMP/my \$pack" "$(cat "$DEMO_TYPIST_CONFIG/pack")" pack
   assert_no_file "$DEMO_TYPIST_STATE/idx"
@@ -99,4 +100,21 @@ t_user_shortcut_survives() {
 t_runs_via_symlink() {
   ln -s "$D" "$TMP/link"
   (cd / && env -u DEMO_TYPIST_ROOT "$TMP/link" status) | grep -q 'mode:' || fail "symlink"
+}
+t_purge_never_removes_parents() {
+  mkdir -p "$HOME/.config" "$HOME/.local/state"
+  "$D" install --yes >/dev/null || fail install
+  "$D" uninstall --yes --purge >/dev/null || fail uninstall
+  assert_file "$HOME/.config"; assert_file "$HOME/.local/state"; assert_file "$HOME"
+  export DEMO_TYPIST_CONFIG="$TMP/c1/c2/conf" DEMO_TYPIST_STATE="$TMP/s1/s2/state"
+  mkdir -p "$TMP/c1/c2" "$TMP/s1/s2"
+  "$D" install --yes >/dev/null || fail install2
+  "$D" uninstall --yes --purge >/dev/null || fail uninstall2
+  assert_no_file "$DEMO_TYPIST_CONFIG"; assert_no_file "$DEMO_TYPIST_STATE"
+  assert_file "$TMP/c1/c2"; assert_file "$TMP/s1/s2"
+}
+t_install_declines_on_eof() {
+  "$D" install </dev/null >/dev/null 2>&1 && fail "should fail"
+  assert_no_file "$DEMO_TYPIST_STATE/manifest"
+  [ ! -s "$STUB_LOG" ] || fail "system changes made"
 }

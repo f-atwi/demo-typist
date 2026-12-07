@@ -80,7 +80,6 @@ cmd_uninstall() {
   fi
   if [ "$purge" -eq 1 ]; then
     rm -rf "$CONF" "$STATE"
-    rmdir -p "$(dirname "$CONF")" "$(dirname "$STATE")" 2>/dev/null || true
   fi
   return 0
 }
