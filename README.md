@@ -13,17 +13,41 @@ A hotkey-driven tool that types a prepared list of shell commands into the focus
 
 ## Install
 
+Pick one way to get `democtl`, then run the real installer.
+
+**Option 1: one-line bootstrap.** `install.sh` only clones this repo to `~/.local/share/demo-typist` and links `democtl` into `~/.local/bin`. It never uses `sudo` and changes nothing else.
+
 ```bash
-git clone <this repo> demo-typist
-cd demo-typist
-./democtl install        # add --yes to skip the prompt, --force to override conflicting shortcuts, --remove-legacy to drop old demo-* shortcuts
-./democtl doctor
-./democtl doctor --typing-test
+curl -fsSL https://raw.githubusercontent.com/f-atwi/demo-typist/main/install.sh | bash
 ```
 
-`install --yes` skips the confirmation prompt only: it still runs `sudo` (needs a terminal or cached credentials). Old `demo-*` GNOME shortcuts are never removed silently: with `--yes` they are skipped (and a note is printed); `--remove-legacy` removes them without asking; plain `install` lists each one (name, command, binding) and asks. If a leftover one uses the same key as a new hotkey, install reports the conflict and stops.
+Prefer to read it first? Download, inspect, then run:
 
-Optionally put it on your PATH: `ln -s "$PWD/democtl" ~/.local/bin/democtl`.
+```bash
+curl -fsSLo install.sh https://raw.githubusercontent.com/f-atwi/demo-typist/main/install.sh
+less install.sh
+bash install.sh
+```
+
+**Option 2: clone it yourself.**
+
+```bash
+git clone https://github.com/f-atwi/demo-typist.git
+cd demo-typist
+ln -s "$PWD/democtl" ~/.local/bin/democtl     # optional, to have it on your PATH
+```
+
+Then run the real installer. This is the step that changes your system (apt packages, a udev rule, a user service, GNOME shortcuts); it prints its plan and asks first:
+
+```bash
+democtl install        # add --yes to skip the prompt, --force to override conflicting shortcuts, --remove-legacy to drop old demo-* shortcuts
+democtl doctor
+democtl doctor --typing-test
+```
+
+`install.sh` honours `DEMO_TYPIST_DIR` (checkout location), `DEMO_TYPIST_BIN` (where the link goes), `DEMO_TYPIST_REF` (branch or tag, default `main`) and `DEMO_TYPIST_REPO`. Re-running it updates the checkout with a fast-forward only; it refuses to touch a checkout with local changes or a non-symlink `democtl` already in the bin directory.
+
+`install --yes` skips the confirmation prompt only: it still runs `sudo` (needs a terminal or cached credentials). Old `demo-*` GNOME shortcuts are never removed silently: with `--yes` they are skipped (and a note is printed); `--remove-legacy` removes them without asking; plain `install` lists each one (name, command, binding) and asks. If a leftover one uses the same key as a new hotkey, install reports the conflict and stops.
 
 ## Make your own pack
 
@@ -86,13 +110,15 @@ Editing a pack's `cmds.txt` takes effect immediately. A change to `stop-command`
 
 `democtl uninstall` removes what install added. `--purge` also deletes config and state; `--apt` also removes the apt packages (kept by default). A pre-existing udev rule, systemd unit or profile line is left alone. Old `demo-*` shortcuts that were replaced are not restored.
 
+To remove the bootstrap too (after `democtl uninstall`): `rm -rf ~/.local/share/demo-typist ~/.local/bin/democtl` (or the locations you set with `DEMO_TYPIST_DIR`/`DEMO_TYPIST_BIN`).
+
 ## Troubleshooting
 
 - Run `democtl doctor`; it reports problems and the fix command.
 - Not in the `input` group: run the command doctor prints, then log out and in.
 - A key sometimes never types: run `democtl doctor --typing-test`.
 - Shortcut conflicts at install: review them, then `democtl install --force` (or `--remove-legacy` for old `demo-*` shortcuts).
-- If you move the repo, re-run `democtl install` (doctor flags stale paths). Avoid `%` in the repo path.
+- If you move the repo (or the `install.sh` checkout), re-run `democtl install` (doctor flags stale paths). Avoid `%` in the repo path.
 
 ## Security note
 
