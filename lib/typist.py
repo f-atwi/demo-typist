@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 """Human-like typing via ydotool. Text inside {{...}} is sent instantly (looks pasted).
 Usage: typist.py "text"   |  TYPIST_DRY=1 to only print timing."""
 import os, random, re, signal, subprocess, sys, time

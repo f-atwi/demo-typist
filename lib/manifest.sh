@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 MANIFEST() { echo "$STATE/manifest"; }
 
 manifest_exists() { [ -s "$(MANIFEST)" ]; }

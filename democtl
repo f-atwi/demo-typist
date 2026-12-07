@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 export DEMO_TYPIST_ROOT=$(dirname "$SELF")
 source "$DEMO_TYPIST_ROOT/lib/common.sh"

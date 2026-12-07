@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 config_defaults() {

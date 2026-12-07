@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 APT_PKGS=(ydotool wl-clipboard libnotify-bin zenity)
 PROFILE_LINE='export YDOTOOL_SOCKET=$XDG_RUNTIME_DIR/.ydotool_socket'
 RULE_TEXT='KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"'

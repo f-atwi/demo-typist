@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fouad Atwi
 # Usage: demo.sh [next|prev|back|again|reset|show|jump N|pick|toggle]   (default: next)
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 LIBDIR=$(dirname "$SELF")

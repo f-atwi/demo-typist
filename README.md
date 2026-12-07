@@ -1,4 +1,4 @@
-# demo-typist
+# democtl
 
 ## What it is
 
@@ -99,3 +99,9 @@ Editing a pack's `cmds.txt` takes effect immediately. A change to `stop-command`
 `stop-command` in a pack's `pack.conf` runs arbitrary shell through a hotkey. Read a colleague's pack before using it.
 
 The udev rule gives every member of the `input` group access to `/dev/uinput`, which means the ability to inject keystrokes into the session.
+
+## License
+
+democtl is free software, licensed under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+
+Copyright (C) 2026 Fouad Atwi

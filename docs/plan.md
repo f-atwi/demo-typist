@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bash, Python 3 stdlib (`unittest`), gsettings/dconf, ydotool 1.0.4, wl-clipboard, zenity, systemd user units, udev.
 
-**Spec:** `/home/fouad.atwi@canonical.com/demo/design-demo-typist.md` (move into the repo as `docs/design.md` in Task 1). Existing implementation to port: `/home/fouad.atwi@canonical.com/demo/demo.sh`, `typist.py`, `setup-sudo.sh`, `setup-user.sh`.
+**Spec:** `docs/design.md`. Existing implementation to port: `the original ~/demo/demo.sh`, `typist.py`, `setup-sudo.sh`, `setup-user.sh`.
 
 ## Global Constraints
 
