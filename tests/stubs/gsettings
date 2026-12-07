@@ -11,6 +11,8 @@ case $cmd in
   set) rewrite "$1" "$2"; printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$db" ;;
   reset) rewrite "$1" "$2" ;;
   list-recursively)
-    awk -F'\t' -v s="${1:-}" 's==""||$1==s{print $1" "$2" "$3}' "$db" ;;
+    awk -F'\t' -v s="${1:-}" '
+      s=="" { if ($1 !~ /:/) print $1" "$2" "$3; next }
+      $1==s { n=$1; sub(/:.*/, "", n); print n" "$2" "$3 }' "$db" ;;
 esac
 exit 0

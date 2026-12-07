@@ -8,7 +8,7 @@ mkpack() { # [stop-command]
   [ -n "${1:-}" ] && echo "stop-command=$1" > "$d/pack.conf"
   mkdir -p "$CONF"; echo "$d" > "$CONF/pack"
 }
-bindings() { gsettings list-recursively | grep -c " binding "; }
+bindings() { grep -c "	binding	" "$STUB_GSETTINGS"; }
 
 t_register_adds_six_entries_without_stop() {
   hotkeys_register || fail "register failed"
@@ -46,7 +46,7 @@ t_users_own_shortcuts_preserved() {
 }
 t_unregister_resets_list_when_empty() {
   hotkeys_register; hotkeys_unregister
-  assert_eq 0 "$(gsettings list-recursively | wc -l)" "pristine"
+  assert_eq 0 "$(wc -l < "$STUB_GSETTINGS")" "pristine"
 }
 t_conflict_refused_without_force() {
   gsettings set org.gnome.desktop.wm.keybindings close "['<Alt>F4', 'F9']"
@@ -61,10 +61,17 @@ t_force_registers_conflicting_key() {
   assert_eq 6 "$(bindings)" "bound"
 }
 t_user_custom_conflict_detected() {
+  gsettings set $MK custom-keybindings "['$CK/mine/']"
   gsettings set "$(ent mine)" binding "'F5'"
-  assert_contains <(hotkeys_conflicts F5) "F5"
+  local out; out=$(hotkeys_conflicts F5)
+  assert_contains <(echo "$out") "$CK/mine/"
+  assert_contains <(echo "$out") "binding 'F5'"
   assert_eq "" "$(hotkeys_conflicts F6)" "none"
+  assert_eq "" "$(hotkeys_conflicts "")" "empty accel"
+  hotkeys_register 2>"$TMP/err" && fail "should refuse"
+  assert_contains "$TMP/err" "$CK/mine/"
 }
+
 t_legacy_demo_entries_removed() {
   gsettings set $MK custom-keybindings "['$CK/demo-next/', '$CK/demo-hookstop/', '$CK/mine/']"
   gsettings set "$(ent demo-next)" binding "'F9'"

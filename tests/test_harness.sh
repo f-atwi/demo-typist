@@ -25,3 +25,9 @@ t_gsettings_stub_list_recursively() {
   assert_eq "org.a k1 1" "$(gsettings list-recursively org.a)" "filtered"
   assert_eq "2" "$(gsettings list-recursively | wc -l)" "all"
 }
+t_gsettings_stub_relocatable_like_real() {
+  local s=org.r.k:/p/a/
+  gsettings set "$s" binding "'F9'"
+  assert_eq "" "$(gsettings list-recursively)" "bare omits relocatable"
+  assert_eq "org.r.k binding 'F9'" "$(gsettings list-recursively "$s")" "explicit, stripped"
+}

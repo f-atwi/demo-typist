@@ -43,19 +43,25 @@ _hk_reset_entry() {
 }
 
 hotkeys_conflicts() {
-  local accel=$1 schema key value
-  gsettings list-recursively | while IFS=' ' read -r schema key value; do
-    case $schema in
-      org.gnome.desktop.wm.keybindings|org.gnome.shell.keybindings|"$HK_MK") ;;
-      "$HK_MK".custom-keybinding:*)
-        [[ "$schema" == */demo-typist-* ]] && continue
-        [ "$key" == binding ] || continue ;;
-      *) continue ;;
-    esac
-    case $value in
-      *"'$accel'"*) printf '%s %s %s\n' "$schema" "$key" "$value" ;;
-    esac
+  local accel=$1 schema key value path
+  [ -n "$accel" ] || return 0
+  for schema in org.gnome.desktop.wm.keybindings org.gnome.shell.keybindings "$HK_MK"; do
+    gsettings list-recursively "$schema" | while IFS=' ' read -r schema key value; do
+      case $value in
+        *"'$accel'"*) printf '%s %s %s\n' "$schema" "$key" "$value" ;;
+      esac
+    done
   done
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    [[ "$path" == */demo-typist-* ]] && continue
+    gsettings list-recursively "$(_hk_schema "$path")" | while IFS=' ' read -r schema key value; do
+      [ "$key" == binding ] || continue
+      case $value in
+        *"'$accel'"*) printf '%s %s %s %s\n' "$path" "$schema" "$key" "$value" ;;
+      esac
+    done
+  done < <(_hk_list_get)
 }
 
 hotkeys_register() {
@@ -108,7 +114,7 @@ hotkeys_register() {
   if [ -z "$stop" ]; then
     path="$HK_BASE/demo-typist-stop/"
     if manifest_has keybinding "$path" || grep -qxF -- "$path" <<<"$list"; then
-      list=$(grep -vxF -- "$path" <<<"$list")
+      list=$(grep -vxF -- "$path" <<<"$list") || true
       _hk_reset_entry "$path"
       manifest_remove keybinding "$path"
     fi
@@ -121,7 +127,7 @@ hotkeys_unregister() {
   list=$(_hk_list_get)
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    list=$(grep -vxF -- "$path" <<<"$list")
+    list=$(grep -vxF -- "$path" <<<"$list") || true
     _hk_reset_entry "$path"
     manifest_remove keybinding "$path"
   done < <(manifest_list keybinding)
@@ -143,7 +149,7 @@ hotkeys_legacy_cleanup() {
     [[ "$ans" == [yY]* ]] || return 0
   fi
   for path in "${found[@]}"; do
-    list=$(grep -vxF -- "$path" <<<"$list")
+    list=$(grep -vxF -- "$path" <<<"$list") || true
     _hk_reset_entry "$path"
   done
   _hk_list_set <<<"$list"
