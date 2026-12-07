@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+echo "gsettings $*" >> "$STUB_LOG"
+db=$STUB_GSETTINGS; touch "$db"; tab=$'\t'
+cmd=$1; shift
+rewrite() { grep -vF -- "$1$tab$2$tab" "$db" > "$db.new"; mv "$db.new" "$db"; }
+case $cmd in
+  get)
+    v=$(awk -F'\t' -v s="$1" -v k="$2" '$1==s&&$2==k{print $3; f=1} END{exit !f}' "$db")
+    if [ $? -ne 0 ]; then [[ $2 == *keybindings ]] && v='@as []' || v=''; fi
+    echo "$v" ;;
+  set) rewrite "$1" "$2"; printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$db" ;;
+  reset) rewrite "$1" "$2" ;;
+  list-recursively)
+    awk -F'\t' -v s="${1:-}" 's==""||$1==s{print $1" "$2" "$3}' "$db" ;;
+esac
+exit 0
